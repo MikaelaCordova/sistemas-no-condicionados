@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Optimización de Carga en Convoyes — Ridge vs Tradicional</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=Source+Serif+4:ital,wght@0,300;0,400;1,300&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0d0e12;
+    --bg2: #14161d;
+    --bg3: #1c1f2a;
+    --accent: #e8c547;
+    --accent2: #4dc9a0;
+    --accent3: #e05a4e;
+    --text: #e8e6df;
+    --text2: #9a9790;
+    --border: rgba(232,197,71,0.15);
+    --border2: rgba(255,255,255,0.06);
+    --card: #181b24;
+    --ridge: #4dc9a0;
+    --trad: #e05a4e;
+    --real: #5b9cf6;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Source Serif 4', Georgia, serif;
+    font-weight: 300;
+    font-size: 17px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  .hero {
+    position: relative;
+    padding: 5rem 2rem 4rem;
+    text-align: center;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(232,197,71,0.07) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+  }
+
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(2rem, 5vw, 3.8rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    max-width: 800px;
+    margin: 0 auto 1.5rem;
+  }
+
+  .hero h1 em {
+    font-style: normal;
+    color: var(--accent);
+  }
+
+  .hero-sub {
+    font-size: 16px;
+    color: var(--text2);
+    max-width: 540px;
+    margin: 0 auto;
+    font-weight: 300;
+  }
+
+  /* LAYOUT */
+  .page {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 0 2rem 6rem;
+  }
+
+  /* SECTIONS */
+  .section {
+    padding: 4rem 0;
+    border-bottom: 1px solid var(--border2);
+  }
+
+  .section-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 0.75rem;
+  }
+
+  .section h2 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: clamp(1.5rem, 3vw, 2.1rem);
+    letter-spacing: -0.01em;
+    color: var(--text);
+    margin-bottom: 1.5rem;
+  }
+
+  .section h3 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1.15rem;
+    color: var(--text);
+    margin: 2rem 0 0.75rem;
+  }
+
+  p { margin-bottom: 1rem; color: var(--text); }
+  p:last-child { margin-bottom: 0; }
+
+  /* SENSOR CARDS */
+  .sensor-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1rem;
+    margin: 2rem 0;
+  }
+
+  .sensor-card {
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-radius: 12px;
+    padding: 1.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .sensor-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .sensor-card.norte::before { background: var(--accent); }
+  .sensor-card.sur::before { background: var(--trad); }
+  .sensor-card.grua::before { background: var(--accent2); }
+
+  .sensor-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+
+  .sensor-card.norte .sensor-tag { color: var(--accent); }
+  .sensor-card.sur .sensor-tag { color: var(--trad); }
+  .sensor-card.grua .sensor-tag { color: var(--accent2); }
+
+  .sensor-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1.1rem;
+    color: var(--text);
+    margin-bottom: 0.5rem;
+  }
+
+  .sensor-desc {
+    font-size: 14px;
+    color: var(--text2);
+    line-height: 1.6;
+  }
+
+  /* EQUATION BLOCK */
+  .eq-block {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2rem;
+    margin: 2rem 0;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .eq-title {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 1.25rem;
+  }
+
+  .eq-system {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .eq-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    font-size: 14px;
+    padding: 0.6rem 0.75rem;
+    border-radius: 6px;
+  }
+
+  .eq-row.unstable { background: rgba(224,90,78,0.1); border: 1px solid rgba(224,90,78,0.2); }
+  .eq-row.stable { background: rgba(77,201,160,0.1); border: 1px solid rgba(77,201,160,0.2); }
+
+  .eq-badge {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+
+  .eq-row.unstable .eq-badge { background: rgba(224,90,78,0.2); color: #e05a4e; }
+  .eq-row.stable .eq-badge { background: rgba(77,201,160,0.2); color: #4dc9a0; }
+
+  .eq-expr { color: var(--text); flex: 1; }
+
+  /* STEP CARDS */
+  .steps {
+    display: grid;
+    gap: 1rem;
+    margin: 2rem 0;
+  }
+
+  .step-card {
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-radius: 12px;
+    padding: 1.5rem;
+    display: grid;
+    grid-template-columns: 48px 1fr;
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  .step-num {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(232,197,71,0.1);
+    border: 1px solid var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .step-body h4 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--text);
+    margin-bottom: 0.4rem;
+  }
+
+  .step-body p { font-size: 14.5px; color: var(--text2); margin-bottom: 0.5rem; }
+
+  .matrix-box {
+    background: var(--bg3);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    color: var(--text);
+    margin-top: 0.75rem;
+    line-height: 1.9;
+    overflow-x: auto;
+  }
+
+  .hl { color: var(--accent); font-weight: 500; }
+  .hl2 { color: var(--accent2); font-weight: 500; }
+  .hl3 { color: var(--trad); font-weight: 500; }
+
+  /* INSIGHT CARDS */
+  .insights {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+    margin: 2rem 0;
+  }
+
+  .insight-card {
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-radius: 12px;
+    padding: 1.25rem;
+  }
+
+  .insight-icon {
+    font-size: 22px;
+    margin-bottom: 0.75rem;
+  }
+
+  .insight-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--text);
+    margin-bottom: 0.4rem;
+  }
+
+  .insight-text {
+    font-size: 13.5px;
+    color: var(--text2);
+    line-height: 1.65;
+  }
+
+  /* SIMULATOR */
+  .sim-wrapper {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    margin: 2rem 0;
+  }
+
+  .sim-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+  }
+
+  @media (max-width: 600px) { .sim-controls { grid-template-columns: 1fr; } }
+
+  .ctrl-group label {
+    display: block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text2);
+    margin-bottom: 0.5rem;
+  }
+
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  input[type=range] {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 4px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 4px;
+    outline: none;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+  }
+
+  .ctrl-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    min-width: 50px;
+    text-align: right;
+  }
+
+  .sim-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--accent);
+    color: #0d0e12;
+    border: none;
+    border-radius: 8px;
+    padding: 0.6rem 1.5rem;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+
+  .sim-btn:hover { opacity: 0.85; }
+  .sim-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .stat-pill {
+    background: var(--bg3);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    text-align: center;
+  }
+
+  .stat-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text2);
+    margin-bottom: 0.25rem;
+  }
+
+  .stat-val {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1.1rem;
+  }
+
+  .stat-val.ridge { color: var(--ridge); }
+  .stat-val.trad { color: var(--trad); }
+  .stat-val.neutral { color: var(--text); }
+
+  .chart-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+  }
+
+  .tab-btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 5px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .tab-btn.active {
+    background: rgba(232,197,71,0.12);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .chart-panel { display: none; }
+  .chart-panel.active { display: block; }
+
+  .chart-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+
+  @media (max-width: 650px) { .chart-pair { grid-template-columns: 1fr; } }
+
+  .chart-box {
+    background: var(--bg3);
+    border-radius: 10px;
+    padding: 1rem;
+  }
+
+  .chart-subtitle {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text2);
+    margin-bottom: 0.75rem;
+  }
+
+  /* LEGEND */
+  .legend {
+    display: flex;
+    gap: 1.5rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .leg-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text2);
+  }
+
+  .leg-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+  }
+
+  /* COMPARISON TABLE */
+  .compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.5rem 0;
+    font-size: 14px;
+  }
+
+  .compare-table th {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text2);
+    padding: 0.6rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border2);
+  }
+
+  .compare-table td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border2);
+    color: var(--text);
+    vertical-align: top;
+  }
+
+  .compare-table tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    font-weight: 500;
+  }
+
+  .badge-good { background: rgba(77,201,160,0.15); color: var(--accent2); }
+  .badge-bad { background: rgba(224,90,78,0.15); color: var(--trad); }
+  .badge-neutral { background: rgba(255,255,255,0.06); color: var(--text2); }
+
+  /* RESULT BOX */
+  .result-box {
+    background: rgba(232,197,71,0.06);
+    border: 1px solid rgba(232,197,71,0.2);
+    border-radius: 10px;
+    padding: 1.25rem 1.5rem;
+    margin: 1.5rem 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    line-height: 1.8;
+  }
+
+  .result-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 2px 0;
+  }
+
+  .result-var { color: var(--text2); }
+  .result-vals { display: flex; gap: 1.5rem; }
+  .result-ideal { color: var(--real); }
+  .result-ridge2 { color: var(--ridge); }
+  .result-trad { color: var(--trad); }
+
+  /* FOOTER */
+  .footer {
+    padding: 3rem 2rem;
+    border-top: 1px solid var(--border2);
+    text-align: center;
+    font-size: 13px;
+    color: var(--text2);
+  }
+
+  /* INLINE CODE */
+  code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85em;
+    background: rgba(255,255,255,0.07);
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: var(--accent);
+  }
+
+  /* LOADING */
+  #sim-status {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--accent2);
+    margin-left: 1rem;
+    display: none;
+  }
+
+  .progress-bar {
+    height: 2px;
+    background: rgba(77,201,160,0.15);
+    border-radius: 2px;
+    margin-bottom: 1.5rem;
+    display: none;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--accent2);
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.2s;
+  }
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-label">Metodos Numericos · Sistemas mal Condicionados</div>
+  <h1>Optimización de Carga<br>en <em>Convoyes</em></h1>
+</div>
+
+<div class="page">
+
+<!-- SECCIÓN 1: PROBLEMA -->
+<div class="section">
+  <div class="section-num">01 — Planteamiento del Problema</div>
+  <h2>El sistema de pesaje</h2>
+  <p>Una empresa de logística transporta tres tipos de suministros (<strong>X</strong>, <strong>Y</strong>, <strong>Z</strong>) en contenedores hacia una zona de difícil acceso. Se utilizan tres sensores de pesaje para verificar el cargamento, pero el sistema presenta un problema crítico de diseño.</p>
+
+  <div class="sensor-grid">
+    <div class="sensor-card norte">
+      <div class="sensor-tag">Sensor A</div>
+      <div class="sensor-name">Ruta Norte</div>
+      <div class="sensor-desc">Pesa el total de los suministros <strong>X</strong> e <strong>Y</strong> combinados. Es la referencia principal del sistema.</div>
+    </div>
+    <div class="sensor-card sur">
+      <div class="sensor-tag">Sensor B</div>
+      <div class="sensor-name">Ruta Sur · Respaldo</div>
+      <div class="sensor-desc">Sensor de respaldo casi idéntico al anterior. Por error de calibración, registra la misma combinación de <strong>X</strong> e <strong>Y</strong>, generando <strong>información redundante</strong>.</div>
+    </div>
+    <div class="sensor-card grua">
+      <div class="sensor-tag">Sensor C</div>
+      <div class="sensor-name">Grúa Elevadora</div>
+      <div class="sensor-desc">Pesa de forma independiente el suministro <strong>Z</strong>, que es una carga pesada y aislada. Este sensor es completamente independiente.</div>
+    </div>
+  </div>
+
+  <h3>Sistema de ecuaciones resultante</h3>
+  <p>La redundancia entre los Sensores A y B produce las dos primeras filas casi idénticas, haciendo al sistema <strong>casi singularmente dependiente</strong>:</p>
+
+  <div class="eq-block">
+    <div class="eq-title">Sistema A·x = b</div>
+    <div class="eq-system">
+      <div class="eq-row unstable">
+        <span class="eq-expr"><span class="hl3">1.0000</span>x + <span class="hl3">1.0000</span>y + 0.0z = <strong>3.0</strong> ton</span>
+        <span class="eq-badge">Sensor A — Inestable</span>
+      </div>
+      <div class="eq-row unstable">
+        <span class="eq-expr"><span class="hl3">1.0001</span>x + <span class="hl3">0.9999</span>y + 0.0z = <strong>3.0</strong> ton</span>
+        <span class="eq-badge">Sensor B — Inestable</span>
+      </div>
+      <div class="eq-row stable">
+        <span class="eq-expr">0.0x + 0.0y + <span class="hl2">5.0</span>z = <strong>5.0</strong> ton</span>
+        <span class="eq-badge">Sensor C — Estable</span>
+      </div>
+    </div>
+  </div>
+
+  <p style="font-size:14px; color:var(--text2);">Solución teórica ideal: <code>x = 1.5</code>, <code>y = 1.5</code>, <code>z = 1.0</code> toneladas.</p>
+</div>
+
+<!-- SECCIÓN 2: ANÁLISIS -->
+<div class="section">
+  <div class="section-num">02 — Análisis de Variables</div>
+  <h2>¿Por qué son inestables X e Y?</h2>
+
+  <p>La inestabilidad de <strong>X</strong> e <strong>Y</strong> no es accidental; es una consecuencia matemática directa de la geometría del sistema. Cuando dos ecuaciones son casi paralelas, cualquier perturbación mínima produce variaciones enormes en la solución.</p>
+
+  <div class="insights">
+    <div class="insight-card">
+      <div class="insight-icon">⚡</div>
+      <div class="insight-title">Redundancia crítica</div>
+      <div class="insight-text">Los Sensores A y B miden prácticamente lo mismo. Las dos primeras filas de la matriz A son casi linealmente dependientes, haciendo que el determinante sea cercano a cero (≈ 0.00000004).</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">🌊</div>
+      <div class="insight-title">Amplificación del ruido</div>
+      <div class="insight-text">Como las ecuaciones de X e Y son casi paralelas, un error de apenas 1 kg en el sensor puede hacer que el cálculo salte de 500 kg a 2000 kg para compensar.</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">🔒</div>
+      <div class="insight-title">Z es independiente</div>
+      <div class="insight-text">La variable Z es estable porque tiene su propio sensor dedicado con coeficiente grande (5.0) en una fila completamente independiente del sistema.</div>
+    </div>
+  </div>
+
+  <table class="compare-table">
+    <tr>
+      <th>Variable</th>
+      <th>Valor real</th>
+      <th>Estado</th>
+      <th>Razón</th>
+    </tr>
+    <tr>
+      <td><code>X</code> — Suministro Norte</td>
+      <td>1.5 ton</td>
+      <td><span class="badge badge-bad">INESTABLE</span></td>
+      <td>Coeficientes casi idénticos entre filas 1 y 2</td>
+    </tr>
+    <tr>
+      <td><code>Y</code> — Suministro Sur</td>
+      <td>1.5 ton</td>
+      <td><span class="badge badge-bad">INESTABLE</span></td>
+      <td>Misma razón que X; ambas se contaminan mutuamente</td>
+    </tr>
+    <tr>
+      <td><code>Z</code> — Carga Grúa</td>
+      <td>1.0 ton</td>
+      <td><span class="badge badge-good">ESTABLE</span></td>
+      <td>Sensor independiente con coeficiente dominante</td>
+    </tr>
+  </table>
+</div>
+
+<!-- SECCIÓN 3: ALGORITMO RIDGE -->
+<div class="section">
+  <div class="section-num">03 — Algoritmo de Regularización</div>
+  <h2>Resolución paso a paso con Ridge</h2>
+  <p>El algoritmo Ridge no resuelve el sistema directamente. En cambio, resuelve una versión "estabilizada" conocida como las <strong>Ecuaciones Normales Regularizadas</strong>, agregando un término de penalización λ que impide la explosión numérica:</p>
+
+  <div class="eq-block" style="text-align:center; font-size:16px; padding: 1.5rem;">
+    <div class="eq-title">Ecuación Normal Regularizada</div>
+    <span style="color:var(--text2);">(</span><span class="hl">A<sup>T</sup>A</span> + <span class="hl3">λI</span><span style="color:var(--text2);">)</span> · x = <span class="hl2">A<sup>T</sup>b</span>
+  </div>
+
+  <div class="steps">
+
+    <div class="step-card">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>Calcular A<sup>T</sup>A — La matriz de covarianza</h4>
+        <p>Multiplicamos la transpuesta de A por A. Esto mide cuán relacionadas están las variables. El problema aquí es que el determinante resultante es casi cero, causando inestabilidad extrema.</p>
+        <div class="matrix-box">
+A<sup>T</sup>A ≈ <span class="hl3">⎡ 2.0002   2.0000   0.0 ⎤</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="hl3">⎢ 2.0000   1.9998   0.0 ⎥</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="hl3">⎣ 0.0000   0.0000  25.0 ⎦</span><br><br>
+det(A<sup>T</sup>A) ≈ <span class="hl3">0.00000004</span> ← ¡Peligrosamente cerca de cero!
+        </div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>Aplicar la penalización λI — El "corazón" de Ridge</h4>
+        <p>Sumamos λ = 0.005 a cada elemento diagonal. Esto "separa" artificialmente las variables X e Y para que el ruido no las confunda. El determinante sube de 0.00000004 a ≈ 0.02.</p>
+        <div class="matrix-box">
+A<sup>T</sup>A + <span class="hl">λI</span> = <span class="hl2">⎡ 2.0052   2.0000   0.000 ⎤</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="hl2">⎢ 2.0000   2.0048   0.000 ⎥</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="hl2">⎣ 0.0000   0.0000  25.005 ⎦</span><br><br>
+det(A<sub>reg</sub>) ≈ <span class="hl2">0.02000</span> ← ¡500,000× más estable!
+        </div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>Calcular el lado derecho A<sup>T</sup>b</h4>
+        <p>Multiplicamos la transpuesta de A por el vector de resultados b = [3, 3, 5]:</p>
+        <div class="matrix-box">
+A<sup>T</sup>b = <span class="hl">⎡ 6.0003 ⎤</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="hl">⎢ 5.9997 ⎥</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="hl">⎣ 25.000 ⎦</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <h4>Resolver el sistema estabilizado</h4>
+        <p>Resolvemos (A<sup>T</sup>A + λI)·x = A<sup>T</sup>b. Para Z es directo; para X,Y se resuelve el subsistema 2×2:</p>
+        <div class="matrix-box">
+Para Z:  25.005 · z = 25.0  →  <span class="hl2">z ≈ 0.9998</span> (error: 0.02%)<br>
+Para X,Y: sistema 2×2 regularizado →  <span class="hl2">x ≈ 1.498</span>, <span class="hl2">y ≈ 1.501</span><br><br>
+<span style="color:var(--text2)">Trade-off: ligeramente inexacto, pero extremadamente robusto</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SECCIÓN 4: SIMULADOR -->
+<div class="section">
+  <div class="section-num">04 — Simulación Interactiva</div>
+  <h2>Comparación en tiempo real</h2>
+  <p>Ajusta los parámetros de la simulación y observa cómo el método Ridge mantiene la estabilidad mientras el método tradicional colapsa ante el ruido de los sensores.</p>
+
+  <div class="sim-wrapper">
+    <div class="sim-controls">
+      <div class="ctrl-group">
+        <label>N — Número de simulaciones</label>
+        <div class="ctrl-row">
+          <input type="range" id="nSim" min="50" max="1000" step="50" value="500">
+          <span class="ctrl-val" id="nSimVal">500</span>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <label>σ — Ruido estándar (kg × 10⁻³)</label>
+        <div class="ctrl-row">
+          <input type="range" id="noiseStd" min="0.1" max="5" step="0.1" value="1.0">
+          <span class="ctrl-val" id="noiseStdVal">1.0</span>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <label>λ — Factor de regularización Ridge</label>
+        <div class="ctrl-row">
+          <input type="range" id="lambda" min="0.001" max="0.1" step="0.001" value="0.005">
+          <span class="ctrl-val" id="lambdaVal">0.005</span>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:1rem; margin-bottom:1.5rem; flex-wrap:wrap;">
+      <button class="sim-btn" id="runBtn" onclick="runSimulation()">Ejecutar Simulación →</button>
+      <span id="sim-status">Calculando...</span>
+    </div>
+
+    <div class="progress-bar" id="progressBar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <!-- STATS -->
+    <div id="statsSection" style="display:none;">
+      <div style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:var(--text2); margin-bottom:0.75rem;">Desviación estándar de las soluciones (menor = más estable)</div>
+      <div class="stats-bar" id="statsBar"></div>
+
+      <!-- LEGEND -->
+      <div class="legend">
+        <div class="leg-item"><div class="leg-dot" style="background:#e05a4e;"></div> Método Tradicional (pseudo-inversa)</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#4dc9a0;"></div> Método Ridge (λ regularización)</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#5b9cf6; width:22px; height:2px; border-radius:0;"></div> Valor real</div>
+      </div>
+
+      <!-- TABS -->
+      <div class="chart-tabs">
+        <button class="tab-btn active" onclick="switchTab('X')">Variable X</button>
+        <button class="tab-btn" onclick="switchTab('Y')">Variable Y</button>
+        <button class="tab-btn" onclick="switchTab('Z')">Variable Z</button>
+      </div>
+
+      <div id="panel-X" class="chart-panel active">
+        <div class="chart-pair">
+          <div class="chart-box">
+            <div class="chart-subtitle">Dispersión — X (inestable)</div>
+            <div style="position:relative; height:220px;"><canvas id="scatterX"></canvas></div>
+          </div>
+          <div class="chart-box">
+            <div class="chart-subtitle">Distribución — X</div>
+            <div style="position:relative; height:220px;"><canvas id="histX"></canvas></div>
+          </div>
+        </div>
+      </div>
+      <div id="panel-Y" class="chart-panel">
+        <div class="chart-pair">
+          <div class="chart-box">
+            <div class="chart-subtitle">Dispersión — Y (inestable)</div>
+            <div style="position:relative; height:220px;"><canvas id="scatterY"></canvas></div>
+          </div>
+          <div class="chart-box">
+            <div class="chart-subtitle">Distribución — Y</div>
+            <div style="position:relative; height:220px;"><canvas id="histY"></canvas></div>
+          </div>
+        </div>
+      </div>
+      <div id="panel-Z" class="chart-panel">
+        <div class="chart-pair">
+          <div class="chart-box">
+            <div class="chart-subtitle">Dispersión — Z (estable)</div>
+            <div style="position:relative; height:220px;"><canvas id="scatterZ"></canvas></div>
+          </div>
+          <div class="chart-box">
+            <div class="chart-subtitle">Distribución — Z</div>
+            <div style="position:relative; height:220px;"><canvas id="histZ"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUMMARY -->
+      <div class="result-box" id="resultBox" style="margin-top:1.5rem;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SECCIÓN 5: CONCEPTOS CLAVE -->
+<div class="section">
+  <div class="section-num">05 — Conceptos Clave</div>
+  <h2>¿Por qué Ridge es "inteligente"?</h2>
+
+  <div class="insights">
+    <div class="insight-card">
+      <div class="insight-icon">🛡️</div>
+      <div class="insight-title">Control de la explosión numérica</div>
+      <div class="insight-text">En el método tradicional, invertir una matriz con determinante casi cero multiplica el ruido por números gigantes. Al añadir λ, garantizamos que nunca dividiremos por un número extremadamente pequeño.</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">⚖️</div>
+      <div class="insight-title">El compromiso (trade-off)</div>
+      <div class="insight-text">Ridge prefiere una respuesta "ligeramente incorrecta pero muy estable" a una "teóricamente exacta pero que explota con el ruido". El valor z ≈ 0.9998 en lugar de 1.0 ilustra esto.</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">🎛️</div>
+      <div class="insight-title">El rol de λ</div>
+      <div class="insight-text">Un λ muy grande sesga demasiado los resultados hacia cero. Un λ muy pequeño no estabiliza suficientemente. El valor óptimo balancea precisión y robustez según el nivel de ruido del sistema.</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">📐</div>
+      <div class="insight-title">Interpretación geométrica</div>
+      <div class="insight-text">Las ecuaciones de X e Y son casi paralelas en el espacio vectorial. Ridge "ensancha" artificialmente el ángulo entre ellas, haciendo que la intersección sea robusta ante pequeñas perturbaciones.</div>
+    </div>
+  </div>
+
+  <table class="compare-table" style="margin-top:2rem;">
+    <tr>
+      <th>Aspecto</th>
+      <th>Método Tradicional</th>
+      <th>Método Ridge</th>
+    </tr>
+    <tr>
+      <td>Precisión (sin ruido)</td>
+      <td><span class="badge badge-good">Exacto</span></td>
+      <td><span class="badge badge-neutral">Aproximado</span></td>
+    </tr>
+    <tr>
+      <td>Estabilidad (con ruido)</td>
+      <td><span class="badge badge-bad">Colapsa</span></td>
+      <td><span class="badge badge-good">Robusta</span></td>
+    </tr>
+    <tr>
+      <td>Complejidad computacional</td>
+      <td><span class="badge badge-good">Baja O(n³)</span></td>
+      <td><span class="badge badge-neutral">Similar</span></td>
+    </tr>
+    <tr>
+      <td>Aplicable a sistemas singulares</td>
+      <td><span class="badge badge-bad">No</span></td>
+      <td><span class="badge badge-good">Sí</span></td>
+    </tr>
+    <tr>
+      <td>Parámetro adicional necesario</td>
+      <td><span class="badge badge-good">No</span></td>
+      <td><span class="badge badge-neutral">Sí (λ)</span></td>
+    </tr>
+  </table>
+</div>
+
+</div><!-- end .page -->
+
+<div class="footer">
+  Optimización de Carga en Convoyes · Regularización Ridge · Álgebra Lineal Aplicada
+</div>
+
+<script>
+// ─── DATA STORAGE ───────────────────────────────────────────────────
+let charts = {};
+let simData = null;
+
+// ─── UI BINDINGS ─────────────────────────────────────────────────────
+document.getElementById('nSim').addEventListener('input', function() {
+  document.getElementById('nSimVal').textContent = this.value;
+});
+document.getElementById('noiseStd').addEventListener('input', function() {
+  document.getElementById('noiseStdVal').textContent = parseFloat(this.value).toFixed(1);
+});
+document.getElementById('lambda').addEventListener('input', function() {
+  document.getElementById('lambdaVal').textContent = parseFloat(this.value).toFixed(3);
+});
+
+// ─── MATRIX OPERATIONS ───────────────────────────────────────────────
+function matMul(A, B) {
+  const rows = A.length, cols = B[0].length, inner = B.length;
+  const C = Array.from({length: rows}, () => new Array(cols).fill(0));
+  for (let i = 0; i < rows; i++)
+    for (let j = 0; j < cols; j++)
+      for (let k = 0; k < inner; k++)
+        C[i][j] += A[i][k] * B[k][j];
+  return C;
+}
+
+function transpose(A) {
+  return A[0].map((_, j) => A.map(row => row[j]));
+}
+
+function addScaledIdentity(A, lambda) {
+  return A.map((row, i) => row.map((val, j) => i === j ? val + lambda : val));
+}
+
+function solve3x3(A, b) {
+  // Gauss elimination with partial pivoting
+  const n = 3;
+  const M = A.map((row, i) => [...row, b[i]]);
+  for (let col = 0; col < n; col++) {
+    let maxRow = col;
+    for (let row = col + 1; row < n; row++)
+      if (Math.abs(M[row][col]) > Math.abs(M[maxRow][col])) maxRow = row;
+    [M[col], M[maxRow]] = [M[maxRow], M[col]];
+    for (let row = col + 1; row < n; row++) {
+      const factor = M[row][col] / M[col][col];
+      for (let j = col; j <= n; j++) M[row][j] -= factor * M[col][j];
+    }
+  }
+  const x = new Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) {
+    x[i] = M[i][n] / M[i][i];
+    for (let j = i - 1; j >= 0; j--) M[j][n] -= M[j][i] * x[i];
+  }
+  return x;
+}
+
+function pinvSolve(A, b) {
+  // A†b = (ATA)^-1 AT b via normal equations (works for full-rank, unstable here)
+  const AT = transpose(A);
+  const ATA = matMul(AT, A);
+  const ATb = matMul(AT, b.map(v => [v])).map(r => r[0]);
+  try { return solve3x3(ATA, ATb); } catch(e) { return [NaN, NaN, NaN]; }
+}
+
+function ridgeSolve(A, b, lambda) {
+  const AT = transpose(A);
+  const ATA = matMul(AT, A);
+  const ATAreg = addScaledIdentity(ATA, lambda);
+  const ATb = matMul(AT, b.map(v => [v])).map(r => r[0]);
+  return solve3x3(ATAreg, ATb);
+}
+
+function randn() {
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+function stddev(arr) {
+  const mean = arr.reduce((a, b) => a + b, 0) / arr.length;
+  return Math.sqrt(arr.reduce((a, b) => a + (b - mean) ** 2, 0) / arr.length);
+}
+
+// ─── SIMULATION ───────────────────────────────────────────────────────
+function runSimulation() {
+  const N = parseInt(document.getElementById('nSim').value);
+  const sigma = parseFloat(document.getElementById('noiseStd').value) * 0.001;
+  const lambda = parseFloat(document.getElementById('lambda').value);
+
+  const A = [
+    [1.0,    1.0,    0.0],
+    [1.0001, 0.9999, 0.0],
+    [0.0,    0.0,    5.0]
+  ];
+  const b0 = [3.0, 3.0, 5.0];
+
+  document.getElementById('runBtn').disabled = true;
+  document.getElementById('sim-status').style.display = 'inline';
+  document.getElementById('progressBar').style.display = 'block';
+
+  const xt = [], yt = [], zt = [];
+  const xr = [], yr = [], zr = [];
+
+  let i = 0;
+  const batchSize = 50;
+
+  function batch() {
+    const end = Math.min(i + batchSize, N);
+    for (; i < end; i++) {
+      const noise = [randn() * sigma, randn() * sigma, randn() * sigma];
+      const b = b0.map((v, k) => v + noise[k]);
+
+      const st = pinvSolve(A, b);
+      xt.push(st[0]); yt.push(st[1]); zt.push(st[2]);
+
+      const sr = ridgeSolve(A, b, lambda);
+      xr.push(sr[0]); yr.push(sr[1]); zr.push(sr[2]);
+    }
+    document.getElementById('progressFill').style.width = (i / N * 100).toFixed(0) + '%';
+    if (i < N) { requestAnimationFrame(batch); return; }
+
+    simData = {xt, yt, zt, xr, yr, zr, N};
+    finishSim(lambda);
+  }
+
+  requestAnimationFrame(batch);
+}
+
+function finishSim(lambda) {
+  const {xt, yt, zt, xr, yr, zr, N} = simData;
+
+  document.getElementById('runBtn').disabled = false;
+  document.getElementById('sim-status').style.display = 'none';
+  document.getElementById('progressBar').style.display = 'none';
+  document.getElementById('statsSection').style.display = 'block';
+
+  // STATS
+  const stats = [
+    {label: 'σ(X) Trad', val: stddev(xt), cls: 'trad'},
+    {label: 'σ(X) Ridge', val: stddev(xr), cls: 'ridge'},
+    {label: 'σ(Y) Trad', val: stddev(yt), cls: 'trad'},
+    {label: 'σ(Y) Ridge', val: stddev(yr), cls: 'ridge'},
+    {label: 'σ(Z) Trad', val: stddev(zt), cls: 'neutral'},
+    {label: 'σ(Z) Ridge', val: stddev(zr), cls: 'neutral'},
+  ];
+  document.getElementById('statsBar').innerHTML = stats.map(s =>
+    `<div class="stat-pill"><div class="stat-label">${s.label}</div><div class="stat-val ${s.cls}">${s.val.toFixed(4)}</div></div>`
+  ).join('');
+
+  // BUILD CHARTS
+  buildCharts(xt, yt, zt, xr, yr, zr, N);
+
+  // RESULT SUMMARY
+  const mx = arr => arr.reduce((a,b) => a+b,0)/arr.length;
+  document.getElementById('resultBox').innerHTML = `
+    <div style="font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--text2); margin-bottom:0.75rem;">Resumen de medias — ${N} simulaciones</div>
+    <div class="result-row"><span class="result-var">Variable X</span><span class="result-vals"><span class="result-ideal">Real: 1.500</span><span class="result-ridge2">Ridge: ${mx(xr).toFixed(4)}</span><span class="result-trad">Trad: ${mx(xt).toFixed(4)}</span></span></div>
+    <div class="result-row"><span class="result-var">Variable Y</span><span class="result-vals"><span class="result-ideal">Real: 1.500</span><span class="result-ridge2">Ridge: ${mx(yr).toFixed(4)}</span><span class="result-trad">Trad: ${mx(yt).toFixed(4)}</span></span></div>
+    <div class="result-row"><span class="result-var">Variable Z</span><span class="result-vals"><span class="result-ideal">Real: 1.000</span><span class="result-ridge2">Ridge: ${mx(zr).toFixed(4)}</span><span class="result-trad">Trad: ${mx(zt).toFixed(4)}</span></span></div>
+    <div style="margin-top:0.75rem; font-size:11px; color:var(--text2);">λ = ${lambda} · σ_ruido = ${document.getElementById('noiseStd').value}×10⁻³</div>
+  `;
+}
+
+// ─── HISTOGRAM HELPER ────────────────────────────────────────────────
+function makeHistogram(data, bins) {
+  const min = Math.min(...data), max = Math.max(...data);
+  const w = (max - min) / bins || 0.01;
+  const counts = new Array(bins).fill(0);
+  const labels = [];
+  for (let i = 0; i < bins; i++) labels.push((min + (i + 0.5) * w).toFixed(4));
+  data.forEach(v => {
+    const idx = Math.min(Math.floor((v - min) / w), bins - 1);
+    counts[idx]++;
+  });
+  return {labels, counts, w, min, max};
+}
+
+// ─── BUILD CHARTS ────────────────────────────────────────────────────
+function destroyChart(id) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+function buildCharts(xt, yt, zt, xr, yr, zr, N) {
+  const vars = [
+    {id:'X', trad:xt, ridge:xr, real:1.5},
+    {id:'Y', trad:yt, ridge:yr, real:1.5},
+    {id:'Z', trad:zt, ridge:zr, real:1.0}
+  ];
+  const idx = Array.from({length:N}, (_,i) => i);
+
+  vars.forEach(({id, trad, ridge, real}) => {
+    const allVals = [...trad, ...ridge];
+    const mn = Math.min(...allVals), mx = Math.max(...allVals);
+    const pad = (mx - mn) * 0.05 || 0.05;
+
+    // SCATTER
+    destroyChart('s'+id);
+    charts['s'+id] = new Chart(document.getElementById('scatter'+id), {
+      type: 'scatter',
+      data: {
+        datasets: [
+          { label: 'Tradicional', data: idx.map(i => ({x:i, y:trad[i]})), backgroundColor: 'rgba(224,90,78,0.25)', pointRadius: 2, pointHoverRadius: 3 },
+          { label: 'Ridge', data: idx.map(i => ({x:i, y:ridge[i]})), backgroundColor: 'rgba(77,201,160,0.7)', pointRadius: 2, pointHoverRadius: 3 },
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: {display:false}, annotation: {} },
+        scales: {
+          x: { display:false },
+          y: {
+            min: mn - pad, max: mx + pad,
+            grid: { color: 'rgba(255,255,255,0.05)' },
+            ticks: { color: '#9a9790', font:{size:10}, callback: v => v.toFixed(2) }
+          }
+        },
+        animation: false
+      },
+      plugins: [{
+        id: 'realLine',
+        beforeDraw(chart) {
+          const {ctx, chartArea, scales} = chart;
+          if (!chartArea) return;
+          const y = scales.y.getPixelForValue(real);
+          ctx.save();
+          ctx.strokeStyle = '#5b9cf6';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5,3]);
+          ctx.beginPath();
+          ctx.moveTo(chartArea.left, y);
+          ctx.lineTo(chartArea.right, y);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }]
+    });
+
+    // HISTOGRAM
+    const BINS = 40;
+    const htrad = makeHistogram(trad, BINS);
+    const hridge = makeHistogram(ridge, BINS);
+    const allH = [...htrad.counts, ...hridge.counts];
+    const maxCount = Math.max(...allH);
+
+    destroyChart('h'+id);
+    charts['h'+id] = new Chart(document.getElementById('hist'+id), {
+      type: 'bar',
+      data: {
+        labels: htrad.labels,
+        datasets: [
+          { label: 'Tradicional', data: htrad.counts, backgroundColor: 'rgba(224,90,78,0.4)', borderColor: 'rgba(224,90,78,0.6)', borderWidth: 0.5 },
+          { label: 'Ridge', data: hridge.counts, backgroundColor: 'rgba(77,201,160,0.5)', borderColor: 'rgba(77,201,160,0.7)', borderWidth: 0.5 },
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: {display:false} },
+        scales: {
+          x: { display:false },
+          y: {
+            max: maxCount * 1.15,
+            grid: { color: 'rgba(255,255,255,0.05)' },
+            ticks: { color: '#9a9790', font:{size:10}, maxTicksLimit: 4 }
+          }
+        },
+        animation: false,
+        barPercentage: 1.0,
+        categoryPercentage: 1.0
+      },
+      plugins: [{
+        id: 'vline',
+        beforeDraw(chart) {
+          const {ctx, chartArea, scales} = chart;
+          if (!chartArea) return;
+          const totalBins = BINS;
+          const w = htrad.max - htrad.min || 0.01;
+          const bin = Math.min(Math.floor((real - htrad.min) / (w / totalBins)), totalBins - 1);
+          const barW = (chartArea.right - chartArea.left) / totalBins;
+          const x = chartArea.left + bin * barW + barW / 2;
+          ctx.save();
+          ctx.strokeStyle = '#5b9cf6';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4,3]);
+          ctx.beginPath();
+          ctx.moveTo(x, chartArea.top);
+          ctx.lineTo(x, chartArea.bottom);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }]
+    });
+  });
+}
+
+// ─── TAB SWITCH ───────────────────────────────────────────────────────
+function switchTab(v) {
+  ['X','Y','Z'].forEach(id => {
+    document.getElementById('panel-'+id).classList.toggle('active', id === v);
+  });
+  document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', ['X','Y','Z'][i] === v);
+  });
+}
+
+// Auto-run on load
+window.addEventListener('load', () => {
+  setTimeout(runSimulation, 300);
+});
+</script>
+</body>
+</html>
